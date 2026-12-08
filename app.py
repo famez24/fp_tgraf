@@ -379,7 +379,10 @@ else:
     langkah_algo, waktu_ms = nearest_neighbor(jarak, label, awal=awal)
 
 total_langkah = len(langkah_algo)
-teks_runtime = "-" if mode_manual else f"{waktu_ms:.4f} ms"
+if mode_manual or not st.session_state.mulai:
+    teks_runtime = "-"
+else:
+    teks_runtime = f"{waktu_ms:.4f} ms"
 
 if mode_manual:
     langkah_aktif = bangun_langkah_manual(
