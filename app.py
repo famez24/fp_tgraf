@@ -19,7 +19,7 @@ st.markdown(
     """
     <style>
     .block-container {
-        padding-top: 2.2rem;
+        padding-top: 1rem;
         padding-left: 1.5rem;
         padding-right: 1.5rem;
         max-width: 100%;
@@ -373,16 +373,21 @@ awal = label.index(depot)
 if st.session_state.mulai and not st.session_state.rute_manual:
     st.session_state.rute_manual = [awal]
 
-if mode == "Dynamic Programming":
-    langkah_algo, waktu_ms = tsp_dp(jarak, label, awal=awal)
-else:
-    langkah_algo, waktu_ms = nearest_neighbor(jarak, label, awal=awal)
+@st.cache_data
+def hitung_tsp(mode_algo, matriks_jarak, daftar_label, titik_awal):
+    if mode_algo == "Dynamic Programming":
+        return tsp_dp(matriks_jarak, daftar_label, awal=titik_awal)
+    return nearest_neighbor(matriks_jarak, daftar_label, awal=titik_awal)
 
-total_langkah = len(langkah_algo)
-if mode_manual or not st.session_state.mulai:
-    teks_runtime = "-"
-else:
+
+if st.session_state.mulai and not mode_manual:
+    langkah_algo, waktu_ms = hitung_tsp(mode, jarak, label, awal)
+    total_langkah = len(langkah_algo)
     teks_runtime = f"{waktu_ms:.4f} ms"
+else:
+    langkah_algo = []
+    total_langkah = jumlah
+    teks_runtime = "-"
 
 if mode_manual:
     langkah_aktif = bangun_langkah_manual(
@@ -630,41 +635,6 @@ with kol_info:
                 type="primary",
                 use_container_width=True,
             )
-
-# ---------- hasil akhir ----------
-if selesai:
-    st.divider()
-    st.subheader("Hasil Akhir")
-    akhir = langkah_aktif[-1]
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Total jarak", f"{akhir['total']:.1f} km")
-    c2.metric("Lokasi dikunjungi", jumlah)
-    c3.metric("Jumlah ruas", total_langkah)
-    c4.metric("Runtime", teks_runtime)
-    st.write("**Rute:** " + " → ".join(label[i] for i in akhir["rute"]))
-    st.table([
-        {
-            "Dari": label[s["dari"]],
-            "Ke": label[s["tujuan"]],
-            "Jarak (km)": f"{s['jarak']:.1f}",
-        }
-        for s in langkah_aktif
-    ])
-    if mode_manual:
-        st.info(
-            "Rute ini disusun berdasarkan pilihan node manual. "
-            "Bandingkan total jaraknya dengan Nearest Neighbor dan Dynamic Programming pada tabel Riwayat Perbandingan Rute & Runtime."
-        )
-    elif mode == "Dynamic Programming":
-        st.info(
-            "Algoritma Dynamic Programming mengevaluasi seluruh submasalah menggunakan bitmask dan memoisasi "
-            "sehingga menjamin rute terpendek secara global dengan kompleksitas O(n²·2ⁿ)."
-        )
-    else:
-        st.info(
-            "Pada setiap langkah, algoritma hanya memilih lokasi terdekat saat itu (pendekatan *greedy*, kompleksitas O(n²)). "
-            "Karena tidak memikirkan langkah ke depan, hasilnya belum tentu rute terpendek secara global."
-        )
 
 # ---------- mode otomatis ----------
 if st.session_state.auto and not mode_manual:
