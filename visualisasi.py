@@ -1,77 +1,18 @@
-"""Menggambar graf dengan NetworkX + Matplotlib bergaya bersih dan proporsional."""
-import math
+"""Menggambar graf lengkap (complete graph) dengan NetworkX + Matplotlib."""
 import matplotlib.pyplot as plt
 import networkx as nx
 
 LATAR = "#FFFFFF"
 GRID_COLOR = "#E2E8F0"
-EDGE_BG = "#CBD5E1"
+EDGE_BG = "#94A3B8"
 EDGE_KANDIDAT = "#2563EB"
 EDGE_RUTE = "#F97316"
 
 
-def _dalam_lingkaran_luar(p, a, b, c):
-    """Mengecek apakah titik p berada di dalam lingkaran luar segitiga (a, b, c)."""
-    ax, ay = a[0] - p[0], a[1] - p[1]
-    bx, by = b[0] - p[0], b[1] - p[1]
-    cx, cy = c[0] - p[0], c[1] - p[1]
-    det = (
-        (ax * ax + ay * ay) * (bx * cy - cx * by)
-        - (bx * bx + by * by) * (ax * cy - cx * ay)
-        + (cx * cx + cy * cy) * (ax * by - bx * ay)
-    )
-    orient = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-    return det > 0 if orient > 0 else det < 0
-
-
 def _pilih_edge_latar(koord):
-    """Memilih sisi latar non-silang (triangulasi Delaunay) agar graf rapi seperti diagram."""
+    """Mengembalikan seluruh pasangan sisi (complete graph)."""
     n = len(koord)
-    if n <= 3:
-        return {(i, j) for i in range(n) for j in range(i + 1, n)}
-
-    xs = [p[0] for p in koord]
-    ys = [p[1] for p in koord]
-    min_x, max_x = min(xs), max(xs)
-    min_y, max_y = min(ys), max(ys)
-    span = max(max_x - min_x, max_y - min_y, 1.0) * 10.0
-    mid_x, mid_y = (min_x + max_x) / 2.0, (min_y + max_y) / 2.0
-
-    pts = list(koord) + [
-        (mid_x - 2 * span, mid_y - span),
-        (mid_x, mid_y + 2 * span),
-        (mid_x + 2 * span, mid_y - span),
-    ]
-    segitiga = [(n, n + 1, n + 2)]
-
-    for idx in range(n):
-        p = pts[idx]
-        buruk = [t for t in segitiga if _dalam_lingkaran_luar(p, pts[t[0]], pts[t[1]], pts[t[2]])]
-        poligon = []
-        for t in buruk:
-            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
-                e_rev = (e[1], e[0])
-                if not any(
-                    t2 is not t and (e in ((t2[0], t2[1]), (t2[1], t2[2]), (t2[2], t2[0])) or e_rev in ((t2[0], t2[1]), (t2[1], t2[2]), (t2[2], t2[0])))
-                    for t2 in buruk
-                ):
-                    poligon.append(e)
-        segitiga = [t for t in segitiga if t not in buruk]
-        for e in poligon:
-            segitiga.append((e[0], e[1], idx))
-
-    edges = set()
-    for a, b, c in segitiga:
-        for u, v in ((a, b), (b, c), (c, a)):
-            if u < n and v < n:
-                edges.add((min(u, v), max(u, v)))
-
-    if not edges:
-        for i in range(n):
-            urut = sorted((math.dist(koord[i], koord[j]), j) for j in range(n) if j != i)
-            for _, j in urut[:3]:
-                edges.add((min(i, j), max(i, j)))
-    return edges
+    return {(i, j) for i in range(n) for j in range(i + 1, n)}
 
 
 def gambar_graf(label, koord, jarak, rute, kandidat=None):
@@ -88,7 +29,7 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
     edge_kandidat = [(sekarang, k) for k in set_kandidat_node]
     set_kandidat = {tuple(sorted(e)) for e in edge_kandidat}
 
-    # Gabungkan sisi latar bersih (Delaunay) dengan rute aktif & kandidat
+    # Gabungkan seluruh sisi latar complete graph dengan rute aktif & kandidat
     edge_latar = _pilih_edge_latar(koord) - set_rute - set_kandidat
     semua_edge_tampil = sorted(edge_latar | set_rute | set_kandidat)
 
@@ -101,7 +42,7 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
     font_node = 7.5 if padat else 8.2
     font_edge = 6.8 if padat else 7.4
 
-    # Ukuran kanvas ngepas (proporsional 16:10, tidak kebesaran)
+    # Ukuran kanvas ngepas (proporsional 16:10)
     fig, ax = plt.subplots(figsize=(8.0, 5.0))
     fig.patch.set_facecolor(LATAR)
     ax.set_facecolor(LATAR)
@@ -113,7 +54,7 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
     for spine in ax.spines.values():
         spine.set_visible(False)
 
-    # 2. Sisi latar (abu-abu bersih)
+    # 2. Sisi latar complete graph (tipis & semi-transparan agar visual tetap bersih)
     if edge_latar:
         nx.draw_networkx_edges(
             G,
@@ -121,8 +62,8 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
             ax=ax,
             edgelist=sorted(edge_latar),
             edge_color=EDGE_BG,
-            width=1.25,
-            alpha=0.9,
+            width=0.85,
+            alpha=0.45,
         )
 
     # 3. Sisi kandidat yang sedang dibandingkan
@@ -211,18 +152,15 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
         for text in lbl.values():
             text.set_zorder(7)
 
-    # 6. Pill label jarak bersih di tengah tiap sisi yang tampil
-    for u, v in semua_edge_tampil:
+    # 6. Pill label jarak hanya pada sisi rute & kandidat agar tidak saling bertumpuk
+    for u, v in sorted(set_rute | set_kandidat):
         edge_key = (u, v)
         is_rute = edge_key in set_rute
-        is_kandidat = edge_key in set_kandidat
 
         if is_rute:
             fc, ec, tc, z_ord = "#FFF7ED", "#F97316", "#9A3412", 4
-        elif is_kandidat:
-            fc, ec, tc, z_ord = "#EFF6FF", "#2563EB", "#1E3A8A", 4
         else:
-            fc, ec, tc, z_ord = "#FFFFFF", "#CBD5E1", "#475569", 3
+            fc, ec, tc, z_ord = "#EFF6FF", "#2563EB", "#1E3A8A", 4
 
         teks_jarak = nx.draw_networkx_edge_labels(
             G,
@@ -231,7 +169,7 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
             edge_labels={(u, v): f"{jarak[u][v]:.1f}"},
             font_size=font_edge,
             font_color=tc,
-            font_weight="bold" if (is_rute or is_kandidat) else "normal",
+            font_weight="bold",
             label_pos=0.5,
             rotate=False,
             bbox=dict(
@@ -239,7 +177,7 @@ def gambar_graf(label, koord, jarak, rute, kandidat=None):
                 fc=fc,
                 ec=ec,
                 alpha=0.98,
-                lw=0.9 if (is_rute or is_kandidat) else 0.75,
+                lw=0.9,
             ),
         )
         for text in teks_jarak.values():
